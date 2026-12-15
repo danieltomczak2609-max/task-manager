@@ -187,6 +187,19 @@
     commit();
     toast(date ? `→ ${date === todayISO() ? 'Heute' : fmtDay(date)} eingeplant` : '📥 Zurück in den Eingang', () => { t.date = prev; t.order = prevOrder; commit(); });
   }
+  const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  function schedDialog(id) {
+    const t = getTask(id); if (!t) return;
+    const days = Array.from({ length: 14 }, (_, i) => addDays(todayISO(), i));
+    const lbl = (d, i) => i === 0 ? 'Heute' : i === 1 ? 'Morgen' : `${WD[fromISO(d).getDay()]} ${Number(d.slice(8))}.${Number(d.slice(5, 7))}.`;
+    openDialog(`<form method="dialog" id="sdf"><h2>Einplanen</h2>
+      <p class="muted" style="margin:-4px 0 12px">${esc(t.title)}</p>
+      <div class="sched-grid">${days.map((d, i) => `<button type="button" class="btn${i < 2 ? ' gold' : ''}" data-act="sched-day" data-id="${t.id}" data-day="${d}">${lbl(d, i)}</button>`).join('')}</div>
+      <div class="field" style="margin-top:14px"><label>Anderes Datum</label><input type="date" name="day" min="${todayISO()}" /></div>
+      <div class="dlg-actions"><button type="button" class="btn" data-close>Abbrechen</button><button type="submit" class="btn gold">Einplanen</button></div></form>`, (d) => {
+      $('#sdf', d).onsubmit = (e) => { e.preventDefault(); const v = e.target.day.value; if (!v) { toast('Bitte ein Datum wählen'); return; } d.close(); scheduleTask(id, v); };
+    });
+  }
   const ageLabel = (ms) => { const d = Math.floor((now() - ms) / 86400000); return d < 1 ? 'neu' : d === 1 ? 'seit gestern' : d < 14 ? `seit ${d} Tagen` : `seit ${Math.floor(d / 7)} Wochen`; };
 
   // Timer
@@ -308,13 +321,13 @@
     const q = getQuest(t.questId);
     const r = running(); const isRun = r && r.taskId === t.id;
     const time = taskTime(t.id);
-    return `<div class="tcard${t.done ? ' done' : ''}${isRun ? ' running' : ''}" data-task="${t.id}" draggable="true" style="--qc:${q ? q.color : '#3a3a40'}">
+    return `<div class="tcard${t.done ? ' done' : ''}${isRun ? ' running' : ''}" data-task="${t.id}"${TOUCH ? '' : ' draggable="true"'} style="--qc:${q ? q.color : '#3a3a40'}">
       <div class="tc-title" data-act="edit-task" data-id="${t.id}">${esc(t.title) || '<i>Ohne Titel</i>'}</div>
       ${opts.inbox ? `<div class="tc-sched">
         <span class="age${now() - (t.createdAt || now()) > 14 * 86400000 ? ' old' : ''}">${ageLabel(t.createdAt || now())}</span>
         <button data-act="sched" data-id="${t.id}" data-when="0">Heute</button>
         <button data-act="sched" data-id="${t.id}" data-when="1">Morgen</button>
-        <label class="pickday" title="Tag wählen">📅<input type="date" data-role="schedpick" data-id="${t.id}" min="${todayISO()}" /></label>
+        <button class="pickday" data-act="sched-pick" data-id="${t.id}" title="Tag wählen">📅 Tag</button>
       </div>` : ''}
       <div class="tc-meta">
         <button class="chk${t.done ? ' on' : ''}" data-act="toggle" data-id="${t.id}" aria-label="Erledigt">✓</button>
@@ -551,7 +564,8 @@
       </div>
       <div class="inbox-wrap">
         <form class="addrow capture" data-form="add" data-date="" data-mode="inbox">
-          <input placeholder="Was steht an? Enter drücken – fertig." maxlength="200" />
+          <input placeholder="Was steht an?" maxlength="200" enterkeyhint="send" autocomplete="off" />
+          <button type="submit" class="capbtn" aria-label="Hinzufügen">＋</button>
         </form>
         <div class="capture-tip">Tipp: <b>#Quest</b> ordnet zu · <b>morgen</b>, <b>fr</b> oder <b>12.12.</b> plant direkt ein · alles andere bleibt hier.</div>
         ${all.length ? `<div class="fchips">${chip('', 'Alle', all.length)}${qs.map((q) => chip(q.id, q.name, all.filter((x) => x.questId === q.id).length, q.color)).join('')}${noneN && qs.length ? chip('none', 'Ohne Quest', noneN) : ''}</div>` : ''}
@@ -1181,6 +1195,8 @@
       case 'cal-today': ui.calWeek = weekStart(todayISO()); render(); break;
       case 'rev-shift': ui.reviewWeek = addDays(ui.reviewWeek, Number(el.dataset.n)); render(); break;
       case 'rev-today': ui.reviewWeek = weekStart(todayISO()); render(); break;
+      case 'sched-pick': schedDialog(id); break;
+      case 'sched-day': { const d = el.closest('dialog'); d && d.close(); scheduleTask(id, el.dataset.day); break; }
       case 'sched': { const n = Number(el.dataset.when); scheduleTask(id, addDays(todayISO(), n)); break; }
       case 'inbox-filter': ui.inboxFilter = el.dataset.v; saveUI(); render(); break;
       case 'overdue-inbox': {
