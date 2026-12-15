@@ -321,7 +321,7 @@
     const q = getQuest(t.questId);
     const r = running(); const isRun = r && r.taskId === t.id;
     const time = taskTime(t.id);
-    return `<div class="tcard${t.done ? ' done' : ''}${isRun ? ' running' : ''}" data-task="${t.id}"${TOUCH ? '' : ' draggable="true"'} style="--qc:${q ? q.color : '#3a3a40'}">
+    return `<div class="tcard${t.done ? ' done' : ''}${isRun ? ' running' : ''}" data-task="${t.id}" draggable="true" style="--qc:${q ? q.color : '#3a3a40'}">
       <div class="tc-title" data-act="edit-task" data-id="${t.id}">${esc(t.title) || '<i>Ohne Titel</i>'}</div>
       ${opts.inbox ? `<div class="tc-sched">
         <span class="age${now() - (t.createdAt || now()) > 14 * 86400000 ? ' old' : ''}">${ageLabel(t.createdAt || now())}</span>
