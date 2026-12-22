@@ -538,7 +538,7 @@
         const dt = fromISO(d);
         const hasQ = (x) => !!(x.questId && getQuest(x.questId));
         const list = tasksOn(d, (x) => !filter || (filter === 'none' ? !x.questId : x.questId === filter))
-          .sort((x, y) => (x.done - y.done) || (hasQ(y) - hasQ(x)) || x.order - y.order); // wie Home: erst Quest-Arbeit, dann Sonstiges
+          .sort((x, y) => (x.done - y.done) || x.order - y.order); // eigene Reihenfolge (per Ziehen) zählt
         const [a, b] = dayRange(d);
         const spent = timeIn(a, b);
         return `<div class="pcol${d === t ? ' today' : ''}${d < t ? ' past' : ''}">
@@ -1265,13 +1265,15 @@
     e.preventDefault();
     const t = getTask(dragId); const date = list.dataset.dropDate || null;
     const over = e.target.closest('.tcard');
-    if (over && over.dataset.task !== dragId) {
-      const target = getTask(over.dataset.task);
-      const sameDay = state.tasks.filter((x) => (x.date || null) === (target.date || null) && x.id !== t.id).sort((a, b) => a.order - b.order);
-      const i = sameDay.indexOf(target);
-      t.date = target.date || null;
-      t.order = i <= 0 ? target.order - 1 : (sameDay[i - 1].order + target.order) / 2;
-    } else if ((t.date || null) !== date) { t.date = date; t.order = orderFor(date, 'bottom'); }
+    const reorder = (day, beforeId) => { // ganze Liste neu durchnummerieren – robust auch bei gleichen Werten
+      const list = state.tasks.filter((x) => (x.date || null) === day && x.id !== t.id).sort((a, b) => (a.done - b.done) || a.order - b.order);
+      let i = beforeId ? list.findIndex((x) => x.id === beforeId) : list.findIndex((x) => x.done);
+      if (i < 0) i = list.length;
+      list.splice(i, 0, t); t.date = day;
+      list.forEach((x, k) => { x.order = k; });
+    };
+    if (over && over.dataset.task !== dragId) { const target = getTask(over.dataset.task); reorder(target.date || null, target.id); }
+    else if (!over || over.dataset.task !== dragId) reorder(date, null);
     dragId = null; commit();
   });
 
