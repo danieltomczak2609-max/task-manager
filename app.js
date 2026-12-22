@@ -680,8 +680,43 @@
     const [a, b] = weekRange(ws);
     return timeIn(a, b, (s) => sQuest(s) === qid);
   }
+  // Aufgaben-Bilanz einer Woche: mit Quest vs. ohne Quest
+  const isoWeek = (iso) => { const d = fromISO(iso); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - y) / 864e5 - 3 + ((y.getDay() + 6) % 7)) / 7); };
+  const shortD = (iso) => `${Number(iso.slice(8))}.${Number(iso.slice(5, 7))}.`;
+  function weekTaskStats(ws) {
+    const we = addDays(ws, 6);
+    const list = state.tasks.filter((t) => t.date && t.date >= ws && t.date <= we);
+    const isQ = (t) => !!(t.questId && getQuest(t.questId));
+    const q = list.filter(isQ), o = list.filter((t) => !isQ(t));
+    const byQuest = {};
+    for (const t of q) { const b = (byQuest[t.questId] ||= { n: 0, d: 0 }); b.n++; if (t.done) b.d++; }
+    return { q: { n: q.length, d: q.filter((t) => t.done).length }, o: { n: o.length, d: o.filter((t) => t.done).length }, byQuest };
+  }
+  function taskStatsCard(ws) {
+    const st = weekTaskStats(ws), cur = weekStart(todayISO());
+    const pct = (x) => (x.n ? Math.round((x.d / x.n) * 100) : 0);
+    const label = ws === cur ? 'Diese Woche' : ws === addDays(cur, -7) ? 'Letzte Woche' : ws === addDays(cur, 7) ? 'Nächste Woche' : `KW ${isoWeek(ws)}`;
+    const box = (title, x, color, hint) => `<div class="tsbox">
+        <div class="tshead"><span class="tsdot" style="background:${color}"></span>${title}</div>
+        <div class="tsnum"><b>${x.d}</b><span> / ${x.n} erledigt</span></div>
+        <div class="tsbar"><i style="width:${pct(x)}%;background:${color}"></i></div>
+        <div class="muted small">${x.n ? `${pct(x)} % · ${x.n - x.d} offen` : hint}</div>
+      </div>`;
+    const total = st.q.n + st.o.n;
+    const share = total ? Math.round((st.q.n / total) * 100) : 0;
+    return `<div class="card taskstats">
+        <div class="tsrow1"><div class="label" style="text-transform:none;letter-spacing:0">Aufgaben · ${label} <span class="muted">(${shortD(ws)} – ${shortD(addDays(ws, 6))})</span></div>
+          <div class="tsnav"><button class="btn sm" data-act="tsweek" data-d="-7" aria-label="Woche zurück">‹</button>${ws !== cur ? '<button class="btn sm" data-act="tsweek" data-d="0">Heute</button>' : ''}<button class="btn sm" data-act="tsweek" data-d="7" aria-label="Woche vor">›</button></div></div>
+        <div class="tsgrid">${box('Für Quests', st.q, 'var(--gold)', 'keine Quest-Aufgaben geplant')}${box('Ohne Quest', st.o, '#8a8a95', 'keine sonstigen Aufgaben')}</div>
+        ${total ? `<div class="muted small" style="margin-top:10px">${share} % deiner geplanten Aufgaben gehören zu einer Quest.</div>` : ''}
+      </div>`;
+  }
+
   function renderQuests() {
     const ws = weekStart(todayISO());
+    const tws = ui.tsWeek && ui.tsWeek.length === 10 ? ui.tsWeek : ws;
+    ensureRecurring(tws, addDays(tws, 6));
+    const qst = weekTaskStats(tws).byQuest;
     const total = timeIn(0, 8.64e15, isQuestSession);
     const active = activeQuests();
     const completed = state.quests.filter((q) => q.status === 'completed');
@@ -695,6 +730,7 @@
         <div><div class="label" style="text-transform:none;letter-spacing:0">In Arbeit</div><div class="v">${pad(active.length)}</div></div>
         <div><div class="label" style="text-transform:none;letter-spacing:0">🏆 Abgeschlossen</div><div class="v">${pad(completed.length)}</div></div>
       </div>
+      ${taskStatsCard(tws)}
       <div style="display:flex;align-items:center;margin-top:20px;gap:12px">
         <div class="seg"><button class="${ui.questTab !== 'completed' ? 'on' : ''}" data-act="qtab" data-tab="active">Aktiv · ${active.length}</button><button class="${ui.questTab === 'completed' ? 'on' : ''}" data-act="qtab" data-tab="completed">Abgeschlossen · ${completed.length}</button></div>
         <span class="muted small" style="margin-left:auto">Kleine Schritte. Großer Fortschritt.</span>
@@ -708,6 +744,7 @@
             <div class="qtop"><div class="qicon">${esc(q.icon || '✦')}</div><div><div class="qname">${esc(q.name)}</div>${q.description ? `<div class="qdesc">${esc(q.description)}</div>` : ''}</div></div>
             <div class="qbottom"><div><div class="qhours">${fmtDur(questWeekHours(q.id, ws))}</div><div class="qsmall">Diese Woche</div></div>
             <div>${sparkline(weeks, q.color)}<div class="qtotal">${fmtDur(tot)} gesamt</div></div></div>
+            ${qst[q.id] ? `<div class="qtasks">✓ ${qst[q.id].d}/${qst[q.id].n} Aufgaben ${tws === ws ? 'diese Woche' : 'in der Woche'}</div>` : ''}
           </div>`;
         }).join('')}
         ${ui.questTab !== 'completed' ? '<button class="card qcard new" data-act="new-quest"><span class="plus">＋</span>Neue Quest</button>' : ''}
@@ -1188,6 +1225,7 @@
       case 'palette': openPalette(); break;
       case 'showdone': ui.showDone = !ui.showDone; render(); break;
       case 'pos': ui.addPos = el.dataset.pos; saveUI(); $$('[data-act="pos"]').forEach((b) => b.classList.toggle('on', b.dataset.pos === ui.addPos)); break;
+      case 'tsweek': { const cur = weekStart(todayISO()), base = ui.tsWeek && ui.tsWeek.length === 10 ? ui.tsWeek : cur; const d = Number(el.dataset.d); ui.tsWeek = d === 0 ? null : addDays(base, d); if (ui.tsWeek === cur) ui.tsWeek = null; saveUI(); render(); break; }
       case 'qtab': ui.questTab = el.dataset.tab; saveUI(); render(); break;
       case 'plan-shift': ui.planStart = addDays(ui.planStart, Number(el.dataset.n)); render(); break;
       case 'plan-today': ui.planStart = addDays(todayISO(), -2); render(); break;

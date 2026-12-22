@@ -507,3 +507,20 @@ html, body { overflow-x: hidden; }
 .sched-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .sched-grid .btn { justify-content: center; padding: 10px 6px; font-size: 14px; }
 @media (pointer: coarse) { .tc-sched button { font-size: 14px; padding: 8px 12px; border-radius: 9px; } }
+
+/* Aufgaben-Bilanz (Quests) */
+.taskstats { margin-top: 14px; padding: 16px 18px; }
+.tsrow1 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tsnav { margin-left: auto; display: flex; gap: 6px; }
+.tsnav .btn { padding: 4px 10px; min-width: 32px; justify-content: center; }
+.tsgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.tsbox { background: rgba(255,255,255,.03); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.tshead { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted, #aaa); }
+.tsdot { width: 8px; height: 8px; border-radius: 50%; }
+.tsnum { margin: 6px 0 8px; font-variant-numeric: tabular-nums; }
+.tsnum b { font-size: 24px; font-weight: 600; }
+.tsnum span { color: var(--muted, #aaa); font-size: 14px; }
+.tsbar { height: 6px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; margin-bottom: 6px; }
+.tsbar i { display: block; height: 100%; border-radius: 4px; }
+.qtasks { margin-top: 10px; font-size: 12.5px; color: var(--muted, #aaa); }
+@media (max-width: 520px) { .tsgrid { gap: 8px; } .tsbox { padding: 10px; } .tsnum b { font-size: 20px; } }
